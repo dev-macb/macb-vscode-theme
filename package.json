@@ -32,6 +32,8 @@
       "vscode": "^1.19.0"
     },
     "scripts": {
+      "gerar": "node scripts/gerar-temas.js",
+      "test": "node --test",
       "build": "vsce package --no-yarn --out ./build/"
     },
     "contributes": {
@@ -48,8 +50,8 @@
         },
         {
           "label": "MacB (Preto/Branco)",
-          "uiTheme": "hc-black",
-          "path": "./themes/macb-escuro.json"
+          "uiTheme": "vs-dark",
+          "path": "./themes/macb-preto-branco.json"
         }
       ]
     },
