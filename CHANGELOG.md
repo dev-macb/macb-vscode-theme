@@ -2,6 +2,19 @@
 
 As mudanças relevantes do MacB Theme ficam registradas aqui.
 
+## 1.1.0
+
+### Adicionado
+
+- **MacB (Contraste)**, um tema de alto contraste com fundo preto, texto branco e cores puras, para telas ruins e baixa visão.
+
+### Mudou
+
+- **MacB (Escuro)** tem o fundo mais escuro.
+- O código ganha realces mais fortes em roxo, azul e laranja no Escuro, no Claro e no Preto/Branco. A interface do Preto/Branco continua em cinza.
+- A descrição e as palavras-chave do tema no Marketplace foram atualizadas.
+- O pacote ficou menor: as capturas de tela não vão mais dentro dele.
+
 ## 1.0.0
 
 ### Mudou

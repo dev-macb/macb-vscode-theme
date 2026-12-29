@@ -2,5 +2,7 @@ src/**
 scripts/**
 test/**
 build/**
+images/screenshot-*.png
+.editorconfig
 .gitignore
 .vscodeignore

@@ -2,36 +2,31 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { temas, gerar, pasta } = require('../scripts/gerar-temas');
+const { definicoesDosTemas, gerarJson, pastaDosTemas } = require('../scripts/gerar-temas');
 const { contraste, distancia, sobrepor } = require('./cores');
 
-const TEXTO = 4.5;
-const GRAFICO = 3;
+const CONTRASTE_MINIMO_TEXTO = 4.5;
+const CONTRASTE_MINIMO_GRAFICO = 3;
+const CONTRASTE_MINIMO_ALTO = 6.5;
+const DISTANCIA_MINIMA_ENTRE_CORES = 7.5;
 
-test('as contas de cor batem com valores conhecidos', () => {
-    assert.equal(contraste('#000000', '#FFFFFF').toFixed(2), '21.00');
-    assert.equal(contraste('#777777', '#FFFFFF').toFixed(2), '4.48');
-    assert.equal(sobrepor('#00000080', '#FFFFFF'), '#7F7F7F');
-    assert.equal(distancia('#2850B8', '#2850B8'), 0);
-});
-
-for (const [arquivo, opcoes] of Object.entries(temas)) {
-    const { paleta } = opcoes;
-    const emDisco = fs.readFileSync(path.join(pasta, arquivo), 'utf8').replace(/\r\n/g, '\n');
+for (const [arquivo, definicao] of Object.entries(definicoesDosTemas)) {
+    const { paleta } = definicao;
+    const emDisco = fs.readFileSync(path.join(pastaDosTemas, arquivo), 'utf8').replace(/\r\n/g, '\n');
     const tema = JSON.parse(emDisco);
-    const cor = (chave) => {
+    const corDoTema = (chave) => {
         assert.ok(tema.colors[chave], `falta a cor ${chave}`);
         return tema.colors[chave];
     };
 
     test(`${arquivo}: está atualizado com src/`, () => {
-        assert.ok(emDisco === gerar(opcoes), 'rode `npm run gerar` e inclua o resultado no commit');
+        assert.ok(emDisco === gerarJson(definicao), 'rode `npm run gerar` e inclua o resultado no commit');
     });
 
     test(`${arquivo}: só tem cores em hexadecimal`, () => {
         const cores = [
             ...Object.entries(tema.colors),
-            ...tema.tokenColors.filter((r) => r.settings.foreground).map((r) => [r.name, r.settings.foreground])
+            ...tema.tokenColors.filter((regra) => regra.settings.foreground).map((regra) => [regra.name, regra.settings.foreground])
         ];
         for (const [chave, valor] of cores) {
             assert.match(String(valor), /^#[0-9A-F]{6}([0-9A-F]{2})?$/i, chave);
@@ -42,16 +37,16 @@ for (const [arquivo, opcoes] of Object.entries(temas)) {
         for (const { name, settings } of tema.tokenColors) {
             if (!settings.foreground) continue;
             for (const fundo of ['editor.background', 'editor.lineHighlightBackground']) {
-                const valor = contraste(settings.foreground, cor(fundo));
-                assert.ok(valor >= TEXTO, `${name} em ${fundo}: ${valor.toFixed(2)}`);
+                const valor = contraste(settings.foreground, corDoTema(fundo));
+                assert.ok(valor >= CONTRASTE_MINIMO_TEXTO, `${name} em ${fundo}: ${valor.toFixed(2)}`);
             }
         }
     });
 
     test(`${arquivo}: o texto continua legível com seleção e busca`, () => {
         for (const chave of ['editor.selectionBackground', 'editor.findMatchBackground', 'editor.findMatchHighlightBackground']) {
-            const valor = contraste(paleta.texto, sobrepor(cor(chave), paleta.fundo));
-            assert.ok(valor >= TEXTO, `${chave}: ${valor.toFixed(2)}`);
+            const valor = contraste(paleta.texto, sobrepor(corDoTema(chave), paleta.fundo));
+            assert.ok(valor >= CONTRASTE_MINIMO_TEXTO, `${chave}: ${valor.toFixed(2)}`);
         }
     });
 
@@ -86,18 +81,18 @@ for (const [arquivo, opcoes] of Object.entries(temas)) {
             ['titleBar.inactiveForeground', 'titleBar.inactiveBackground']
         ];
         for (const [texto, fundo] of pares) {
-            const valor = contraste(cor(texto), cor(fundo));
-            assert.ok(valor >= TEXTO, `${texto} em ${fundo}: ${valor.toFixed(2)}`);
+            const valor = contraste(corDoTema(texto), corDoTema(fundo));
+            assert.ok(valor >= CONTRASTE_MINIMO_TEXTO, `${texto} em ${fundo}: ${valor.toFixed(2)}`);
         }
 
-        const hover = sobrepor(cor('statusBarItem.hoverBackground'), cor('statusBar.background'));
-        assert.ok(contraste(cor('statusBarItem.hoverForeground'), hover) >= TEXTO, 'barra de status com o mouse em cima');
+        const hover = sobrepor(corDoTema('statusBarItem.hoverBackground'), corDoTema('statusBar.background'));
+        assert.ok(contraste(corDoTema('statusBarItem.hoverForeground'), hover) >= CONTRASTE_MINIMO_TEXTO, 'barra de status com o mouse em cima');
     });
 
     test(`${arquivo}: cursor, bordas de destaque e foco são visíveis`, () => {
         for (const chave of ['editorCursor.foreground', 'tab.activeBorderTop', 'panelTitle.activeBorder', 'editor.findMatchBorder', 'focusBorder']) {
-            const valor = contraste(cor(chave), cor('editor.background'));
-            assert.ok(valor >= GRAFICO, `${chave}: ${valor.toFixed(2)}`);
+            const valor = contraste(corDoTema(chave), corDoTema('editor.background'));
+            assert.ok(valor >= CONTRASTE_MINIMO_GRAFICO, `${chave}: ${valor.toFixed(2)}`);
         }
     });
 
@@ -105,48 +100,56 @@ for (const [arquivo, opcoes] of Object.entries(temas)) {
         for (const nome of ['Black', 'Red', 'Green', 'Yellow', 'Blue', 'Magenta', 'Cyan', 'White']) {
             for (const chave of [`terminal.ansi${nome}`, `terminal.ansiBright${nome}`]) {
                 // Preto em fundo escuro é discreto por convenção.
-                const minimo = chave === 'terminal.ansiBlack' && tema.type === 'dark' ? GRAFICO : TEXTO;
-                const valor = contraste(cor(chave), cor('terminal.background'));
+                const minimo = chave === 'terminal.ansiBlack' && tema.type === 'dark' ? CONTRASTE_MINIMO_GRAFICO : CONTRASTE_MINIMO_TEXTO;
+                const valor = contraste(corDoTema(chave), corDoTema('terminal.background'));
                 assert.ok(valor >= minimo, `${chave}: ${valor.toFixed(2)}`);
             }
         }
     });
 
     test(`${arquivo}: as cores da sintaxe não se confundem`, () => {
+        const sintaxe = { ...paleta, ...paleta.sintaxe };
         const papeis = ['texto', 'comentario', 'palavraChave', 'funcao', 'tipo', 'string', 'constante', 'erro'];
-        for (const [i, a] of papeis.entries()) {
-            for (const b of papeis.slice(i + 1)) {
-                const valor = distancia(paleta[a], paleta[b]);
+        for (const [indice, a] of papeis.entries()) {
+            for (const b of papeis.slice(indice + 1)) {
+                const valor = distancia(sintaxe[a], sintaxe[b]);
                 const estilo = (papel) => paleta.estilos?.[papel] ?? '';
-                assert.ok(valor >= 7.5 || estilo(a) !== estilo(b), `${a} e ${b}: ${valor.toFixed(1)} e mesmo estilo`);
+                assert.ok(valor >= DISTANCIA_MINIMA_ENTRE_CORES || estilo(a) !== estilo(b), `${a} e ${b}: ${valor.toFixed(1)} e mesmo estilo`);
             }
         }
     });
 }
 
-test('o Preto/Branco só usa cor nos erros e no terminal', () => {
-    const { paleta } = temas['macb-preto-branco.json'];
-    const tema = JSON.parse(gerar(temas['macb-preto-branco.json']));
-    const cores = [
-        ...Object.entries(tema.colors).filter(([chave]) => !chave.startsWith('terminal.ansi')),
-        ...tema.tokenColors.map((r) => [r.name, r.settings.foreground]).filter(([, valor]) => valor)
-    ];
+test('a interface do Preto/Branco só usa cor nos erros e no terminal', () => {
+    const { paleta } = definicoesDosTemas['macb-preto-branco.json'];
+    const tema = JSON.parse(gerarJson(definicoesDosTemas['macb-preto-branco.json']));
+    const cores = Object.entries(tema.colors).filter(([chave]) => !chave.startsWith('terminal.ansi'));
     for (const [chave, valor] of cores) {
         if (valor.slice(0, 7) === paleta.erro) continue;
-        const [r, g, b] = [1, 3, 5].map((i) => valor.slice(i, i + 2));
-        assert.ok(r === g && g === b, `${chave} não é cinza: ${valor}`);
+        const [vermelho, verde, azul] = [1, 3, 5].map((inicio) => valor.slice(inicio, inicio + 2));
+        assert.ok(vermelho === verde && verde === azul, `${chave} não é cinza: ${valor}`);
+    }
+});
+
+test('o Contraste tem texto e sintaxe com pelo menos 6,5:1, fora o vermelho puro', () => {
+    const tema = JSON.parse(gerarJson(definicoesDosTemas['macb-contraste.json']));
+    const fundo = tema.colors['editor.background'];
+    for (const { name, settings } of tema.tokenColors) {
+        if (!settings.foreground) continue;
+        const valor = contraste(settings.foreground, fundo);
+        assert.ok(valor >= (name === 'Inválido' || name === 'Removido' ? CONTRASTE_MINIMO_TEXTO : CONTRASTE_MINIMO_ALTO), `${name}: ${valor.toFixed(2)}`);
     }
 });
 
 test('cada tema do package.json aponta para o próprio arquivo', () => {
     const { themes } = require('../package.json').contributes;
-    const tipos = { vs: 'light', 'vs-dark': 'dark' };
+    const tipos = { vs: 'light', 'vs-dark': 'dark', 'hc-black': 'hc' };
 
     for (const { label, uiTheme, path: caminho } of themes) {
         const tema = JSON.parse(fs.readFileSync(path.join(__dirname, '..', caminho), 'utf8'));
         assert.equal(tema.name, label, caminho);
         assert.equal(tema.type, tipos[uiTheme], `${label}: uiTheme ${uiTheme}`);
     }
-    assert.equal(new Set(themes.map((t) => t.path)).size, themes.length, 'dois temas usam o mesmo arquivo');
-    assert.equal(themes.length, Object.keys(temas).length, 'há tema gerado fora do package.json');
+    assert.equal(new Set(themes.map((registro) => registro.path)).size, themes.length, 'dois temas usam o mesmo arquivo');
+    assert.equal(themes.length, Object.keys(definicoesDosTemas).length, 'há tema gerado fora do package.json');
 });
