@@ -1,6 +1,6 @@
 {
     "name": "macb-vscode-theme",
-    "version": "0.5.0",
+    "version": "1.0.0",
     "displayName": "MacB Theme",
     "description": "Um tema Visual Studio Code para seus códigos sairem da caixa.",
     "publisher": "dev-macb",
